@@ -1,1164 +1,1175 @@
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Monitoring Powermeter - PT. CIJAMBE INDAH</title>
-    
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        slate: {
-                            850: '#0f172a',
-                            900: '#0b1329',
-                            950: '#050b18'
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'Fira Code', 'monospace']
-                    }
-                }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Monitoring Powermeter - PT. CIJAMBE INDAH</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e32',
+              900: '#0f172a',
+              950: '#090d16',
             }
+          }
         }
-    </script>
+      }
+    }
+  </script>
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Paho MQTT Client JS (CDN Resmi & Stabil) -->
+  <script src="https://unpkg.com/paho-mqtt@1.1.0/paho-mqtt-min.js"></script>
+  
+  <!-- Chart.js untuk Grafik Realtime -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <!-- Lucide Icons CDN -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+    }
 
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    /* Animasi Transisi Nilai Berubah */
+    @keyframes valuePulse {
+      0% { color: #38bdf8; transform: scale(1.04); }
+      100% { color: inherit; transform: scale(1); }
+    }
+    .value-updated {
+      animation: valuePulse 0.45s ease-out;
+    }
 
-    <!-- Paho MQTT JS CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    /* Animasi Collapse/Expand Halus */
+    .smooth-collapse {
+      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: hidden;
+    }
 
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #050b18;
-            color: #f1f5f9;
-        }
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: rgba(15, 23, 42, 0.6);
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: rgba(51, 65, 85, 0.8);
-            border-radius: 4px;
-        }
-        .glow-cyan {
-            box-shadow: 0 0 25px rgba(6, 182, 212, 0.12);
-        }
-        .chart-container {
-            position: relative;
-            height: 150px;
-            width: 100%;
-        }
-        .value-change {
-            transition: color 0.3s ease, transform 0.2s ease;
-        }
-    </style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a; 
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155; 
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569; 
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 antialiased selection:bg-cyan-500 selection:text-slate-950">
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-sky-500 selection:text-white">
 
-    <!-- TOP HEADER NAVBAR -->
-    <header class="bg-slate-900/90 border-b border-slate-800/80 sticky top-0 z-40 backdrop-blur-md">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            
-            <!-- LOGO & TITLE -->
-            <div class="flex items-center gap-3">
-                <div class="p-2.5 bg-gradient-to-tr from-cyan-600 to-blue-600 rounded-xl shadow-lg shadow-cyan-500/20 text-white flex items-center justify-center">
-                    <i data-lucide="zap" class="w-6 h-6"></i>
-                </div>
-                <div>
-                    <h1 class="font-extrabold text-base sm:text-lg text-white tracking-wide">
-                        Dashboard Monitoring Powermeter
-                    </h1>
-                    <p class="text-xs text-cyan-400 font-semibold tracking-wider flex items-center gap-2">
-                        <span>Plant – PT. CIJAMBE INDAH</span>
-                    </p>
-                </div>
-            </div>
+  <!-- Toast / Notification Container (Pengganti alert()) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
-            <!-- REALTIME CLOCK & GLOBAL CONTROLS -->
-            <div class="flex items-center gap-3 sm:gap-4">
-                <!-- LIVE CLOCK -->
-                <div class="hidden sm:flex flex-col items-end text-right">
-                    <div class="flex items-center gap-1.5 text-xs text-slate-300 font-mono font-bold">
-                        <i data-lucide="clock" class="w-3.5 h-3.5 text-cyan-400"></i>
-                        <span id="realtimeClock">00:00:00, 01/01/2026</span>
-                    </div>
-                    <span class="text-[10px] text-slate-500 uppercase tracking-widest">Waktu Sistem Realtime</span>
-                </div>
-
-                <!-- CONNECTION STATUS INDICATOR -->
-                <div id="statusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-semibold">
-                    <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                    <span id="statusText">Terputus</span>
-                </div>
-
-                <!-- SIMULATION MODE BUTTON -->
-                <button id="btnToggleSim" onclick="toggleSimulation()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-medium transition">
-                    <i data-lucide="play-circle" class="w-4 h-4 text-cyan-400"></i>
-                    <span class="hidden md:inline">Simulasi Data</span>
-                </button>
-
-                <!-- DISCONNECT BUTTON (DASHBOARD HEADER) -->
-                <button id="btnDisconnectHeader" onclick="disconnectMqtt()" class="hidden flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 border border-rose-500/40 text-xs font-semibold transition" title="Putuskan Koneksi Broker">
-                    <i data-lucide="power" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Disconnect</span>
-                </button>
-            </div>
+  <!-- Modal Konfirmasi Hapus Database (Pengganti confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all">
+      <div class="flex items-center gap-3 text-rose-500 mb-4">
+        <div class="p-3 bg-rose-500/10 rounded-xl">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
         </div>
-    </header>
-
-    <!-- MAIN CONTENT CONTAINER -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-        <!-- SECTION: MQTT SSL AUTHENTICATION FORM -->
-        <section id="authFormContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl transition-all duration-500 glow-cyan">
-            <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-800">
-                <div class="flex items-center gap-3">
-                    <div class="p-2 rounded-lg bg-cyan-500/10 text-cyan-400">
-                        <i data-lucide="shield-check" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-base font-bold text-white">Konfigurasi Autentikasi MQTT SSL/TLS (HiveMQ Cloud)</h2>
-                        <p class="text-xs text-slate-400">Masukkan parameter broker SSL/WSS Port 8884 untuk membuka Dashboard</p>
-                    </div>
-                </div>
-                <span class="text-[11px] font-mono font-semibold px-2.5 py-1 rounded bg-slate-800 text-cyan-400 border border-slate-700">WSS Protocol (Port 8884)</span>
-            </div>
-
-            <form id="mqttAuthForm" onsubmit="handleMqttConnect(event)" class="space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    
-                    <!-- BROKER URL -->
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Broker URL <span class="text-rose-400">*</span></label>
-                        <div class="relative">
-                            <input type="text" id="cfgBroker" value="0f2c6bdb451d49f4b14c6aec33783f68.s1.eu.hivemq.cloud" oninput="validateAuthInputs()" class="w-full px-3 py-2 pl-9 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" placeholder="0f2c6bdb451d49f4b14c6aec33783f68.s1.eu.hivemq.cloud" required>
-                            <i data-lucide="server" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
-                        </div>
-                    </div>
-
-                    <!-- PORT -->
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Port (SSL/WSS) <span class="text-rose-400">*</span></label>
-                        <div class="relative">
-                            <input type="number" id="cfgPort" value="8884" oninput="validateAuthInputs()" class="w-full px-3 py-2 pl-9 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" placeholder="8884" required>
-                            <i data-lucide="hash" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
-                        </div>
-                    </div>
-
-                    <!-- CLIENT ID -->
-                    <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="block text-xs font-semibold text-slate-300">Client ID Web <span class="text-rose-400">*</span></label>
-                            <button type="button" onclick="generateRandomClientId()" class="text-[10px] text-cyan-400 hover:underline font-mono">Acak ID Unik</button>
-                        </div>
-                        <div class="relative">
-                            <input type="text" id="cfgClientId" value="ali_pm2230_web" oninput="validateAuthInputs()" class="w-full px-3 py-2 pl-9 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" placeholder="ali_pm2230_web" required>
-                            <i data-lucide="cpu" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
-                        </div>
-                        <span class="text-[10px] text-slate-500 mt-1 block">*Client ID unik web agar koneksi ESP32 tidak terputus</span>
-                    </div>
-
-                    <!-- USERNAME -->
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Username (Access Management) <span class="text-rose-400">*</span></label>
-                        <div class="relative">
-                            <input type="text" id="cfgUser" value="mybroker" oninput="validateAuthInputs()" class="w-full px-3 py-2 pl-9 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" placeholder="mybroker" required>
-                            <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
-                        </div>
-                    </div>
-
-                    <!-- PASSWORD -->
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Password <span class="text-rose-400">*</span></label>
-                        <div class="relative">
-                            <input type="password" id="cfgPass" value="Cijambeindah1234" oninput="validateAuthInputs()" class="w-full px-3 py-2 pl-9 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" placeholder="••••••••" required>
-                            <i data-lucide="key" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
-                        </div>
-                    </div>
-
-                    <!-- TOPIC -->
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Topik MQTT <span class="text-rose-400">*</span></label>
-                        <div class="relative">
-                            <input type="text" id="cfgTopic" value="Batching/Plant" oninput="validateAuthInputs()" class="w-full px-3 py-2 pl-9 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" placeholder="Batching/Plant" required>
-                            <i data-lucide="radio" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
-                        </div>
-                    </div>
-
-                </div>
-
-                <!-- SUBMIT BUTTON & ERROR MESSAGE -->
-                <div class="pt-3 border-t border-slate-800 flex flex-col items-stretch gap-3">
-                    
-                    <!-- DIAGNOSTIC ERROR BOX -->
-                    <div id="authErrorMsg" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs space-y-1.5">
-                        <div class="flex items-center gap-2 font-bold text-rose-400">
-                            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-                            <span id="authErrorTitle">Gagal Terhubung ke HiveMQ Cloud</span>
-                        </div>
-                        <p id="authErrorText" class="font-mono text-[11px] leading-relaxed">Pesan kesalahan...</p>
-                    </div>
-
-                    <div class="flex justify-end">
-                        <button type="submit" id="btnConnectAuth" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs tracking-wide shadow-lg shadow-cyan-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2">
-                            <span id="btnConnectSpinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                            <i id="btnConnectIcon" data-lucide="plug" class="w-4 h-4"></i>
-                            <span id="btnConnectText">HUBUNGKAN BROKER</span>
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </section>
-
-        <!-- SECTION: DASHBOARD MAIN CONTENT (COLLAPSED UNTIL CONNECTED) -->
-        <div id="dashboardContainer" class="hidden space-y-6 animate-in fade-in zoom-in duration-300">
-
-            <!-- GRID OF 4 POWER METER CARDS -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                
-                <!-- KARTU 1: POWER METER INDUK (PM4) -->
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl relative overflow-hidden group hover:border-cyan-500/50 transition duration-300">
-                    <div>
-                        <!-- CARD HEADER -->
-                        <div class="pb-3 border-b border-slate-800 flex items-center justify-between">
-                            <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">data dari pm4</span>
-                                <h3 class="text-base font-bold text-cyan-400 flex items-center gap-1.5">
-                                    Power Meter Induk
-                                </h3>
-                            </div>
-                            <span class="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
-                                <i data-lucide="activity" class="w-4 h-4"></i>
-                            </span>
-                        </div>
-
-                        <!-- PARAMETERS LIST (STRICT ORDER) -->
-                        <div class="py-3 space-y-2 text-xs font-mono">
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Tegangan (LN-Avg)</span>
-                                <span class="font-bold text-slate-100"><span id="c1-vln" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">V</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Tegangan (LL-Avg)</span>
-                                <span class="font-bold text-slate-100"><span id="c1-vll" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">V</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Frekuensi</span>
-                                <span class="font-bold text-slate-200"><span id="c1-freq" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">Hz</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">PF (Power Factor)</span>
-                                <span class="font-bold text-cyan-400"><span id="c1-pf" class="value-change">0.00</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Arus (i-Avg)</span>
-                                <span class="font-bold text-emerald-400"><span id="c1-curr" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">A</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Daya Aktif 3-Phasa</span>
-                                <span class="font-bold text-emerald-400 text-sm"><span id="c1-pow" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">kW</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1">
-                                <span class="text-slate-400 font-sans">Energi (E-Del)</span>
-                                <div class="text-right">
-                                    <div class="font-bold text-amber-400"><span id="c1-kwh" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">kWh</span></div>
-                                    <div class="text-[10px] text-slate-400 font-semibold"><span id="c1-mwh" class="value-change">0.00</span> MWh</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-800">
-                        <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Grafik Realtime (Max 100 Data)</span>
-                        <div class="chart-container">
-                            <canvas id="chart-c1"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KARTU 2: BATCHING PLANT (PM1) -->
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl relative overflow-hidden group hover:border-cyan-500/50 transition duration-300">
-                    <div>
-                        <div class="pb-3 border-b border-slate-800 flex items-center justify-between">
-                            <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">data dari pm1</span>
-                                <h3 class="text-base font-bold text-cyan-400 flex items-center gap-1.5">
-                                    Batching Plant
-                                </h3>
-                            </div>
-                            <span class="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
-                                <i data-lucide="factory" class="w-4 h-4"></i>
-                            </span>
-                        </div>
-
-                        <div class="py-3 space-y-2 text-xs font-mono">
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Tegangan (LN-Avg)</span>
-                                <span class="font-bold text-slate-100"><span id="c2-vln" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">V</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Tegangan (LL-Avg)</span>
-                                <span class="font-bold text-slate-100"><span id="c2-vll" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">V</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Frekuensi</span>
-                                <span class="font-bold text-slate-200"><span id="c2-freq" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">Hz</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">PF (Power Factor)</span>
-                                <span class="font-bold text-cyan-400"><span id="c2-pf" class="value-change">0.00</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Arus (i-Avg)</span>
-                                <span class="font-bold text-emerald-400"><span id="c2-curr" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">A</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Daya Aktif 3-Phasa</span>
-                                <span class="font-bold text-emerald-400 text-sm"><span id="c2-pow" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">kW</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1">
-                                <span class="text-slate-400 font-sans">Energi (E-Del)</span>
-                                <div class="text-right">
-                                    <div class="font-bold text-amber-400"><span id="c2-kwh" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">kWh</span></div>
-                                    <div class="text-[10px] text-slate-400 font-semibold"><span id="c2-mwh" class="value-change">0.00</span> MWh</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-800">
-                        <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Grafik Realtime (Max 100 Data)</span>
-                        <div class="chart-container">
-                            <canvas id="chart-c2"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KARTU 3: PT.IWOET (PM3) -->
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl relative overflow-hidden group hover:border-cyan-500/50 transition duration-300">
-                    <div>
-                        <div class="pb-3 border-b border-slate-800 flex items-center justify-between">
-                            <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">data dari pm3</span>
-                                <h3 class="text-base font-bold text-cyan-400 flex items-center gap-1.5">
-                                    PT. IWOET
-                                </h3>
-                            </div>
-                            <span class="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
-                                <i data-lucide="building-2" class="w-4 h-4"></i>
-                            </span>
-                        </div>
-
-                        <div class="py-3 space-y-2 text-xs font-mono">
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Tegangan (LN-Avg)</span>
-                                <span class="font-bold text-slate-100"><span id="c3-vln" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">V</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Tegangan (LL-Avg)</span>
-                                <span class="font-bold text-slate-100"><span id="c3-vll" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">V</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Frekuensi</span>
-                                <span class="font-bold text-slate-200"><span id="c3-freq" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">Hz</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">PF (Power Factor)</span>
-                                <span class="font-bold text-cyan-400"><span id="c3-pf" class="value-change">0.00</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Arus (i-Avg)</span>
-                                <span class="font-bold text-emerald-400"><span id="c3-curr" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">A</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Daya Aktif 3-Phasa</span>
-                                <span class="font-bold text-emerald-400 text-sm"><span id="c3-pow" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">kW</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1">
-                                <span class="text-slate-400 font-sans">Energi (E-Del)</span>
-                                <div class="text-right">
-                                    <div class="font-bold text-amber-400"><span id="c3-kwh" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">kWh</span></div>
-                                    <div class="text-[10px] text-slate-400 font-semibold"><span id="c3-mwh" class="value-change">0.00</span> MWh</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-800">
-                        <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Grafik Realtime (Max 100 Data)</span>
-                        <div class="chart-container">
-                            <canvas id="chart-c3"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KARTU 4: PLANT 3 (PM2) -->
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl relative overflow-hidden group hover:border-cyan-500/50 transition duration-300">
-                    <div>
-                        <div class="pb-3 border-b border-slate-800 flex items-center justify-between">
-                            <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">data dari pm2</span>
-                                <h3 class="text-base font-bold text-cyan-400 flex items-center gap-1.5">
-                                    Plant 3
-                                </h3>
-                            </div>
-                            <span class="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
-                                <i data-lucide="cpu" class="w-4 h-4"></i>
-                            </span>
-                        </div>
-
-                        <div class="py-3 space-y-2 text-xs font-mono">
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Tegangan (LN-Avg)</span>
-                                <span class="font-bold text-slate-100"><span id="c4-vln" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">V</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Tegangan (LL-Avg)</span>
-                                <span class="font-bold text-slate-100"><span id="c4-vll" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">V</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Frekuensi</span>
-                                <span class="font-bold text-slate-200"><span id="c4-freq" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">Hz</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">PF (Power Factor)</span>
-                                <span class="font-bold text-cyan-400"><span id="c4-pf" class="value-change">0.00</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Arus (i-Avg)</span>
-                                <span class="font-bold text-emerald-400"><span id="c4-curr" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">A</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
-                                <span class="text-slate-400 font-sans">Daya Aktif 3-Phasa</span>
-                                <span class="font-bold text-emerald-400 text-sm"><span id="c4-pow" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">kW</span></span>
-                            </div>
-                            <div class="flex justify-between items-center py-1">
-                                <span class="text-slate-400 font-sans">Energi (E-Del)</span>
-                                <div class="text-right">
-                                    <div class="font-bold text-amber-400"><span id="c4-kwh" class="value-change">0.00</span> <span class="text-[10px] text-slate-500">kWh</span></div>
-                                    <div class="text-[10px] text-slate-400 font-semibold"><span id="c4-mwh" class="value-change">0.00</span> MWh</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-800">
-                        <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Grafik Realtime (Max 100 Data)</span>
-                        <div class="chart-container">
-                            <canvas id="chart-c4"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- SECTION: DATALOGGER HISTORY TABLE -->
-            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-lg bg-cyan-500/10 text-cyan-400">
-                            <i data-lucide="database" class="w-5 h-5"></i>
-                        </div>
-                        <div>
-                            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Datalogger History Realtime</h3>
-                            <p class="text-xs text-slate-400">Tersimpan Otomatis di Database Browser Lokal</p>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2">
-                        <select id="logFilterMeter" onchange="applyDataloggerFilter()" class="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-slate-300 focus:outline-none focus:border-cyan-500">
-                            <option value="ALL">Semua Unit Powermeter</option>
-                            <option value="Power Meter Induk">Power Meter Induk (PM4)</option>
-                            <option value="Batching Plant">Batching Plant (PM1)</option>
-                            <option value="PT. IWOET">PT. IWOET (PM3)</option>
-                            <option value="Plant 3">Plant 3 (PM2)</option>
-                        </select>
-
-                        <button onclick="exportDataloggerCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-1.5 transition">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                            <span>Ekspor CSV</span>
-                        </button>
-
-                        <button onclick="openDeleteDbModal()" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition">
-                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                            <span>Hapus Database</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="overflow-x-auto custom-scrollbar">
-                    <table class="w-full text-left text-xs text-slate-300">
-                        <thead class="bg-slate-950 text-slate-400 uppercase font-mono text-[10px] tracking-wider border-b border-slate-800">
-                            <tr>
-                                <th class="py-3 px-3">Waktu Log</th>
-                                <th class="py-3 px-3">Unit Powermeter</th>
-                                <th class="py-3 px-3">Tegangan (V)</th>
-                                <th class="py-3 px-3">Arus (A)</th>
-                                <th class="py-3 px-3">Daya (kW)</th>
-                                <th class="py-3 px-3">PF (Cos φ)</th>
-                                <th class="py-3 px-3">Frekuensi (Hz)</th>
-                                <th class="py-3 px-3">Energi (kWh)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="dataloggerTableBody" class="divide-y divide-slate-800/60 font-mono">
-                            <tr>
-                                <td colspan="8" class="text-center py-6 text-slate-500 italic">Belum ada data tersimpan...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                    <span id="logPaginationInfo" class="text-slate-400 font-mono">
-                        Menampilkan 0 - 0 dari 0 log
-                    </span>
-
-                    <div class="flex items-center gap-2">
-                        <button id="btnPrevPage" onclick="changeDataloggerPage(-1)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-700 text-slate-200 font-semibold transition flex items-center gap-1">
-                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                            <span>Sebelumnya</span>
-                        </button>
-                        <span id="currentPageBadge" class="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-cyan-400 font-mono font-bold">1</span>
-                        <button id="btnNextPage" onclick="changeDataloggerPage(1)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-700 text-slate-200 font-semibold transition flex items-center gap-1">
-                            <span>Selanjutnya</span>
-                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- TIMESTAMP DATA TERAKHIR DITERIMA -->
-            <footer class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-                    <span class="font-semibold text-slate-300">PT. CIJAMBE INDAH - IoT Powermeter Network</span>
-                </div>
-                <div class="font-mono text-slate-300 flex items-center gap-1.5">
-                    <span class="text-slate-500">Data Terakhir Diterima:</span>
-                    <i data-lucide="clock" class="w-3.5 h-3.5 text-cyan-400"></i>
-                    <span id="lastDataTimestamp" class="font-bold text-cyan-300">Belum ada data masuk</span>
-                </div>
-            </footer>
-
-        </div>
-
-    </main>
-
-    <!-- MODAL CONFIRMATION: DELETE DATABASE -->
-    <div id="modalDeleteDb" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4 relative animate-in fade-in zoom-in duration-200">
-            <div class="flex items-center gap-3 text-rose-400 pb-3 border-b border-slate-800">
-                <div class="p-2 rounded-lg bg-rose-500/10">
-                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
-                </div>
-                <h3 class="text-base font-bold text-white">Konfirmasi Hapus Database</h3>
-            </div>
-
-            <p class="text-xs text-slate-300 leading-relaxed">
-                Apakah Anda yakin ingin menghapus seluruh riwayat datalogger dari penyimpanan browser lokal? Tindakan ini <strong class="text-rose-400">tidak dapat dibatalkan</strong>.
-            </p>
-
-            <div class="pt-3 border-t border-slate-800 flex justify-end gap-2">
-                <button onclick="closeDeleteDbModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
-                    Batal
-                </button>
-                <button onclick="confirmClearDataloggerDB()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition flex items-center gap-1.5">
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                    <span>Ya, Hapus Semua</span>
-                </button>
-            </div>
-        </div>
+        <h3 class="text-lg font-bold text-white">Konfirmasi Hapus Database</h3>
+      </div>
+      <p id="confirmModalText" class="text-slate-300 text-sm mb-6 leading-relaxed">
+        Apakah Anda yakin ingin menghapus seluruh riwayat data log pada tabel ini secara permanen? Tindakan ini tidak dapat dibatalkan.
+      </p>
+      <div class="flex justify-end gap-3">
+        <button id="cancelDeleteBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition">
+          Batal
+        </button>
+        <button id="confirmDeleteBtn" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium shadow-lg shadow-rose-600/25 transition flex items-center gap-2">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          Ya, Hapus Data
+        </button>
+      </div>
     </div>
+  </div>
 
-    <script>
-        // METERS MAPPING & CONFIGURATION
-        const METERS_CONFIG = [
-            { id: 1, name: "Power Meter Induk", pmCode: "pm4", key: "pm4" },
-            { id: 2, name: "Batching Plant", pmCode: "pm1", key: "pm1" },
-            { id: 3, name: "PT. IWOET", pmCode: "pm3", key: "pm3" },
-            { id: 4, name: "Plant 3", pmCode: "pm2", key: "pm2" }
-        ];
+  <!-- HEADER UTAMA -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <!-- Judul & Subjudul -->
+        <div class="flex items-center gap-3.5">
+          <div class="p-3 bg-gradient-to-br from-sky-500 to-indigo-600 rounded-xl shadow-lg shadow-sky-500/20 text-white">
+            <i data-lucide="zap" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              Dashboard Monitoring Powermeter
+            </h1>
+            <p class="text-xs sm:text-sm font-medium text-sky-400 tracking-wide">
+              Plant – PT.CIJAMBE INDAH
+            </p>
+          </div>
+        </div>
 
-        let pahoClient = null;
-        let isConnected = false;
-        let isSimulationActive = false;
-        let simInterval = null;
-        
-        let dataloggerDB = [];
-        let filteredDataloggerDB = [];
-        let currentPage = 1;
-        const pageSize = 10;
+        <!-- Waktu Sekarang, Status Lampu Indikator, & Tombol Disconnect -->
+        <div class="flex flex-wrap items-center justify-between md:justify-end gap-3 sm:gap-4">
+          <!-- Jam & Tanggal Realtime -->
+          <div class="flex items-center gap-2 bg-slate-850 border border-slate-800 px-3.5 py-2 rounded-xl">
+            <i data-lucide="clock" class="w-4 h-4 text-sky-400"></i>
+            <span id="liveClock" class="font-mono text-xs sm:text-sm font-semibold text-slate-200">
+              --:--:--, --/--/----
+            </span>
+          </div>
 
-        let cardCharts = {};
+          <!-- Indikator Status Koneksi -->
+          <div class="flex items-center gap-2.5 bg-slate-850 border border-slate-800 px-3.5 py-2 rounded-xl">
+            <span id="statusIndicatorDot" class="w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e] transition-all duration-300"></span>
+            <span id="statusIndicatorText" class="text-xs sm:text-sm font-semibold text-rose-400">
+              Terputus
+            </span>
+          </div>
 
-        window.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-            startRealtimeClock();
-            validateAuthInputs();
-            initCharts();
-            loadDataloggerFromStorage();
+          <!-- Tombol Disconnect (Muncul saat Connected) -->
+          <button id="disconnectBtn" onclick="disconnectMQTT()" class="hidden items-center gap-2 px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer">
+            <i data-lucide="power-off" class="w-4 h-4"></i>
+            <span>Disconnect</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- SECTION 1: FORM AUTENTIKASI MQTT SSL/TLS -->
+    <section id="loginSection" class="smooth-collapse max-w-xl mx-auto my-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+        <div class="flex items-center gap-3 mb-6 pb-4 border-b border-slate-800">
+          <div class="p-2.5 bg-sky-500/10 text-sky-400 rounded-xl">
+            <i data-lucide="shield-check" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-white">Autentikasi Broker EMQX Cloud</h2>
+            <p class="text-xs text-slate-400">Koneksi Aman WebSocket over TLS/SSL (Port 8084)</p>
+          </div>
+        </div>
+
+        <form id="mqttForm" class="space-y-4" onsubmit="handleConnect(event)">
+          <!-- Broker URL -->
+          <div>
+            <label for="brokerUrl" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Broker URL <span class="text-rose-500">*</span>
+            </label>
+            <div class="relative">
+              <i data-lucide="server" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input type="text" id="brokerUrl" value="u761f6f6.ala.asia-southeast1.emqxsl.com:8084/mqtt" required
+                class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition" 
+                placeholder="contoh.emqxsl.com:8084/mqtt" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Port -->
+            <div>
+              <label for="brokerPort" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Port SSL/WSS <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <i data-lucide="plug" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+                <input type="number" id="brokerPort" value="8084" required
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition" />
+              </div>
+            </div>
+
+            <!-- Client ID -->
+            <div>
+              <label for="clientId" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Client ID <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <i data-lucide="cpu" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+                <input type="text" id="clientId" value="ali/pm2230" required
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Username -->
+            <div>
+              <label for="username" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Username <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+                <input type="text" id="username" value="mybroker" required
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition" />
+              </div>
+            </div>
+
+            <!-- Password -->
+            <div>
+              <label for="password" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Password <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <i data-lucide="lock" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+                <input type="password" id="password" value="Cijambeindah1234" required
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Topic -->
+          <div>
+            <label for="topic" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Topik MQTT <span class="text-rose-500">*</span>
+            </label>
+            <div class="relative">
+              <i data-lucide="radio" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+              <input type="text" id="topic" value="Batching/Plant" required
+                class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition" />
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="pt-2">
+            <button type="submit" id="connectBtn"
+              class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-sky-500/25 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer">
+              <i data-lucide="wifi" id="connectIcon" class="w-4 h-4"></i>
+              <svg id="connectSpinner" class="hidden animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              <span id="connectBtnText">Hubungkan ke Broker</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- SECTION 2: DASHBOARD UTAMA (TERSEMBUNYI SAAT DISCONNECTED) -->
+    <section id="dashboardSection" class="hidden opacity-0 transition-opacity duration-500 space-y-8">
+      
+      <!-- 4 KARTU INFORMASI UTAMA -->
+      <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+        <!-- Kartu akan di-render secara dinamis lewat JavaScript -->
+      </div>
+
+      <!-- 4 GRAFIK GARIS REALTIME GABUNGAN (MAX 100 DATA) -->
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="p-2 bg-indigo-500/10 text-indigo-400 rounded-lg">
+              <i data-lucide="activity" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white">Grafik Tren Realtime (Maks. 100 Sampel)</h2>
+              <p class="text-xs text-slate-400">Gabungan parameter Tegangan (V), Arus (A), Daya (kW), dan Frekuensi (Hz)</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="chartsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Grafik akan di-render secara dinamis lewat JavaScript -->
+        </div>
+      </div>
+
+      <!-- DATALOGGER & DATABASE PENYIMPANAN PERMANEN (INDEXEDDB) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-800">
+          <div class="flex items-center gap-3">
+            <div class="p-2.5 bg-emerald-500/10 text-emerald-400 rounded-xl">
+              <i data-lucide="database" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white">Datalogger & Riwayat Pengukuran</h2>
+              <p class="text-xs text-slate-400">Tersimpan otomatis di database lokal browser (tetap aman saat tab ditutup)</p>
+            </div>
+          </div>
+
+          <!-- Tab Pemilih Kartu untuk Datalogger -->
+          <div class="flex flex-wrap gap-2" id="loggerTabs">
+            <button onclick="switchLoggerTab('pm4')" id="tab-pm4" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white transition cursor-pointer">
+              Power Meter Induk
+            </button>
+            <button onclick="switchLoggerTab('pm1')" id="tab-pm1" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+              Batching Plant
+            </button>
+            <button onclick="switchLoggerTab('pm3')" id="tab-pm3" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+              PT.IWOET
+            </button>
+            <button onclick="switchLoggerTab('pm2')" id="tab-pm2" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+              Plant 3
+            </button>
+          </div>
+        </div>
+
+        <!-- Toolbar Tabel: Info Jumlah Data, Ekspor CSV, & Hapus Database -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
+          <div class="text-xs text-slate-400">
+            Menampilkan log untuk: <span id="activeLoggerTitle" class="font-bold text-sky-400">Power Meter Induk</span> 
+            (<span id="totalRecordsCount" class="font-mono text-white">0</span> total data tersimpan)
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="exportToCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Ekspor CSV
+            </button>
+            <button onclick="promptDeleteDatabase()" class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              Hapus Database
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabel Data Responsive -->
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/80 text-slate-400 text-xs uppercase tracking-wider border-b border-slate-800">
+                <th class="py-3.5 px-4 font-semibold">Waktu & Tanggal</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Tegangan LN (V)</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Tegangan LL (V)</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Arus Avg (A)</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Daya Aktif (kW)</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Frekuensi (Hz)</th>
+                <th class="py-3.5 px-4 font-semibold text-right">PF</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Energi (kWh)</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Energi (MWh)</th>
+              </tr>
+            </thead>
+            <tbody id="loggerTableBody" class="divide-y divide-slate-800/70 text-xs sm:text-sm font-mono">
+              <tr>
+                <td colspan="9" class="py-8 text-center text-slate-500 font-sans">
+                  Belum ada data terekam untuk panel ini.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Kontrol Pagination (Maksimal 10 Data per Halaman) -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-2">
+          <div class="text-xs text-slate-400">
+            Halaman <span id="currentPageLabel" class="font-bold text-white">1</span> dari <span id="totalPagesLabel" class="font-bold text-white">1</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="prevPageBtn" onclick="changePage(-1)" disabled
+              class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-semibold transition flex items-center gap-1 cursor-pointer">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              Sebelumnya
+            </button>
+            <button id="nextPageBtn" onclick="changePage(1)" disabled
+              class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-semibold transition flex items-center gap-1 cursor-pointer">
+              Berikutnya
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- FOOTER: TIMESTAMP DATA TERAKHIR DITERIMA -->
+  <footer class="bg-slate-900/90 border-t border-slate-800 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+      <div>
+        &copy; 2026 <span class="font-semibold text-slate-300">PT. CIJAMBE INDAH</span> – Sistem Monitoring Energi Terpadu
+      </div>
+      <div class="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3.5 py-1.5 rounded-lg">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span>Data terakhir diterima:</span>
+        <span id="lastReceivedTimestamp" class="font-mono font-semibold text-emerald-400">
+          Belum ada data
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI METER & PEMETAAN KARTU SESUAI SPESIFIKASI
+    // =========================================================================
+    // Kartu 1 = Power meter induk = data dari pm4
+    // Kartu 2 = Batching Plant    = data dari pm1
+    // Kartu 3 = PT.IWOET          = data dari pm3
+    // Kartu 4 = Plant 3           = data dari pm2
+    const METER_CONFIGS = [
+      { id: 'pm4', title: 'Power Meter Induk', subtitle: 'Sumber Utama (PM4)', accent: 'sky' },
+      { id: 'pm1', title: 'Batching Plant',    subtitle: 'Area Produksi 1 (PM1)', accent: 'emerald' },
+      { id: 'pm3', title: 'PT.IWOET',          subtitle: 'Area Mitra (PM3)', accent: 'amber' },
+      { id: 'pm2', title: 'Plant 3',           subtitle: 'Area Produksi 3 (PM2)', accent: 'purple' }
+    ];
+
+    let mqttClient = null;
+    let isConnected = false;
+    let charts = {};
+    let activeLoggerMeter = 'pm4';
+    let currentPage = 1;
+    const ITEMS_PER_PAGE = 10;
+
+    // =========================================================================
+    // 2. INISIALISASI UI & JAM REALTIME
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      initClock();
+      validateFormInputs();
+      renderCardsUI();
+      renderChartsUI();
+      initIndexedDB().then(() => {
+        loadLoggerTable();
+      });
+
+      // Validasi realtime pada setiap input form
+      const inputs = document.querySelectorAll('#mqttForm input');
+      inputs.forEach(input => {
+        input.addEventListener('input', validateFormInputs);
+      });
+    });
+
+    // Format Waktu & Tanggal: hh:mm:ss, DD/MM/YYYY
+    function formatDateTime(dateObj = new Date()) {
+      const pad = (n) => String(n).padStart(2, '0');
+      const hh = pad(dateObj.getHours());
+      const mm = pad(dateObj.getMinutes());
+      const ss = pad(dateObj.getSeconds());
+      const dd = pad(dateObj.getDate());
+      const MM = pad(dateObj.getMonth() + 1);
+      const yyyy = dateObj.getFullYear();
+      return `${hh}:${mm}:${ss}, ${dd}/${MM}/${yyyy}`;
+    }
+
+    function initClock() {
+      const clockEl = document.getElementById('liveClock');
+      const update = () => {
+        clockEl.textContent = formatDateTime(new Date());
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    // Validasi Form Wajib Diisi
+    function validateFormInputs() {
+      const brokerUrl = document.getElementById('brokerUrl').value.trim();
+      const brokerPort = document.getElementById('brokerPort').value.trim();
+      const clientId = document.getElementById('clientId').value.trim();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const topic = document.getElementById('topic').value.trim();
+
+      const isValid = brokerUrl && brokerPort && clientId && username && password && topic;
+      document.getElementById('connectBtn').disabled = !isValid;
+    }
+
+    // Notifikasi Toast (Pengganti alert)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-sky-500/50 text-sky-200'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        info: 'info'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium transform transition-all duration-300 translate-y-0 opacity-100 ${colors[type]}`;
+      toast.innerHTML = `
+        <i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i>
+        <span>${message}</span>
+      `;
+
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    // =========================================================================
+    // 3. RENDER 4 KARTU UTAMA & 4 GRAFIK REALTIME
+    // =========================================================================
+    function renderCardsUI() {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = METER_CONFIGS.map((m, idx) => `
+        <div class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 shadow-lg transition-all duration-300 flex flex-col justify-between group">
+          <!-- Header Kartu -->
+          <div class="flex items-start justify-between pb-3.5 mb-3.5 border-b border-slate-800">
+            <div>
+              <span class="inline-block px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                Kartu #${idx + 1} • ${m.id.toUpperCase()}
+              </span>
+              <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-sky-400 transition-colors">
+                ${m.title}
+              </h3>
+              <p class="text-xs text-slate-400">${m.subtitle}</p>
+            </div>
+            <div class="p-2.5 bg-slate-850 rounded-xl text-sky-400 border border-slate-800">
+              <i data-lucide="gauge" class="w-5 h-5"></i>
+            </div>
+          </div>
+
+          <!-- Daftar Parameter Berurutan dari Atas ke Bawah -->
+          <div class="space-y-2.5 text-xs sm:text-sm">
+            <!-- 1. Tegangan (LN-Avg) -->
+            <div class="flex items-center justify-between py-1 border-b border-slate-800/60">
+              <span class="text-slate-400">Tegangan (LN-Avg)</span>
+              <span class="font-mono font-semibold text-white">
+                <span id="${m.id}-v_ln_avg">0.00</span> <span class="text-xs text-slate-500">V</span>
+              </span>
+            </div>
+
+            <!-- 2. LL-Avg -->
+            <div class="flex items-center justify-between py-1 border-b border-slate-800/60">
+              <span class="text-slate-400">LL-Avg</span>
+              <span class="font-mono font-semibold text-white">
+                <span id="${m.id}-v_ll_avg">0.00</span> <span class="text-xs text-slate-500">V</span>
+              </span>
+            </div>
+
+            <!-- 3. Frekuensi -->
+            <div class="flex items-center justify-between py-1 border-b border-slate-800/60">
+              <span class="text-slate-400">Frekuensi</span>
+              <span class="font-mono font-semibold text-white">
+                <span id="${m.id}-frequency">0.00</span> <span class="text-xs text-slate-500">Hz</span>
+              </span>
+            </div>
+
+            <!-- 4. PF -->
+            <div class="flex items-center justify-between py-1 border-b border-slate-800/60">
+              <span class="text-slate-400">PF</span>
+              <span class="font-mono font-semibold text-white">
+                <span id="${m.id}-pf">0.00</span>
+              </span>
+            </div>
+
+            <!-- 5. i-Avg -->
+            <div class="flex items-center justify-between py-1 border-b border-slate-800/60">
+              <span class="text-slate-400">i-Avg</span>
+              <span class="font-mono font-semibold text-amber-400">
+                <span id="${m.id}-current">0.00</span> <span class="text-xs text-slate-500">A</span>
+              </span>
+            </div>
+
+            <!-- 6. Daya aktif total 3phasa -->
+            <div class="flex items-center justify-between py-1 border-b border-slate-800/60">
+              <span class="text-slate-400">Daya aktif total 3phasa</span>
+              <span class="font-mono font-semibold text-emerald-400">
+                <span id="${m.id}-power">0.00</span> <span class="text-xs text-slate-500">kW</span>
+              </span>
+            </div>
+
+            <!-- 7. E-Del/energi (kWh) -->
+            <div class="flex items-center justify-between py-1 border-b border-slate-800/60">
+              <span class="text-slate-400">E-Del / Energi (kWh)</span>
+              <span class="font-mono font-semibold text-sky-400">
+                <span id="${m.id}-energy_kwh">0.00</span> <span class="text-xs text-slate-500">kWh</span>
+              </span>
+            </div>
+
+            <!-- 8. E-Del/energi (MWh) -->
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-slate-400">E-Del / Energi (MWh)</span>
+              <span class="font-mono font-semibold text-indigo-400">
+                <span id="${m.id}-energy_mwh">0.00</span> <span class="text-xs text-slate-500">MWh</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderChartsUI() {
+      const grid = document.getElementById('chartsGrid');
+      grid.innerHTML = METER_CONFIGS.map(m => `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">${m.title}</h3>
+              <p class="text-[11px] text-slate-400">Tegangan (V) • Arus (A) • Daya (kW) • Frekuensi (Hz)</p>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-sky-400">
+              ${m.id.toUpperCase()}
+            </span>
+          </div>
+          <div class="relative h-48 w-full">
+            <canvas id="chart-${m.id}"></canvas>
+          </div>
+        </div>
+      `).join('');
+
+      METER_CONFIGS.forEach(m => {
+        const ctx = document.getElementById(`chart-${m.id}`).getContext('2d');
+        charts[m.id] = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: [],
+            datasets: [
+              {
+                label: 'Tegangan (V)',
+                data: [],
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                borderWidth: 1.8,
+                pointRadius: 0,
+                tension: 0.3
+              },
+              {
+                label: 'Arus (A)',
+                data: [],
+                borderColor: '#fbbf24',
+                backgroundColor: 'rgba(251, 191, 36, 0.1)',
+                borderWidth: 1.8,
+                pointRadius: 0,
+                tension: 0.3
+              },
+              {
+                label: 'Daya (kW)',
+                data: [],
+                borderColor: '#34d399',
+                backgroundColor: 'rgba(52, 211, 153, 0.1)',
+                borderWidth: 1.8,
+                pointRadius: 0,
+                tension: 0.3
+              },
+              {
+                label: 'Frekuensi (Hz)',
+                data: [],
+                borderColor: '#c084fc',
+                backgroundColor: 'rgba(192, 132, 252, 0.1)',
+                borderWidth: 1.8,
+                pointRadius: 0,
+                tension: 0.3
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: {
+              mode: 'index',
+              intersect: false,
+            },
+            plugins: {
+              legend: {
+                position: 'top',
+                labels: {
+                  color: '#94a3b8',
+                  boxWidth: 10,
+                  font: { size: 10, family: 'Inter' }
+                }
+              }
+            },
+            scales: {
+              x: {
+                ticks: { color: '#64748b', maxTicksLimit: 6, font: { size: 10 } },
+                grid: { color: 'rgba(30, 41, 59, 0.5)' }
+              },
+              y: {
+                ticks: { color: '#64748b', font: { size: 10 } },
+                grid: { color: 'rgba(30, 41, 59, 0.5)' }
+              }
+            }
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 4. LOGIKA KONEKSI PAHO MQTT OVER SSL/TLS (WSS)
+    // =========================================================================
+    function setConnectingState(loading) {
+      const btn = document.getElementById('connectBtn');
+      const icon = document.getElementById('connectIcon');
+      const spinner = document.getElementById('connectSpinner');
+      const text = document.getElementById('connectBtnText');
+
+      btn.disabled = loading;
+      if (loading) {
+        icon.classList.add('hidden');
+        spinner.classList.remove('hidden');
+        text.textContent = 'Menghubungkan ke EMQX...';
+      } else {
+        icon.classList.remove('hidden');
+        spinner.classList.add('hidden');
+        text.textContent = 'Hubungkan ke Broker';
+        validateFormInputs();
+      }
+    }
+
+    function updateConnectionUI(connected) {
+      isConnected = connected;
+      const loginSection = document.getElementById('loginSection');
+      const dashboardSection = document.getElementById('dashboardSection');
+      const disconnectBtn = document.getElementById('disconnectBtn');
+      const dot = document.getElementById('statusIndicatorDot');
+      const text = document.getElementById('statusIndicatorText');
+
+      if (connected) {
+        // Lampu Hijau
+        dot.className = 'w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_12px_#10b981] transition-all duration-300';
+        text.className = 'text-xs sm:text-sm font-semibold text-emerald-400';
+        text.textContent = 'Terhubung';
+
+        // Sembunyikan Form, Tampilkan Dashboard
+        loginSection.classList.add('hidden');
+        dashboardSection.classList.remove('hidden');
+        setTimeout(() => {
+          dashboardSection.classList.remove('opacity-0');
+        }, 20);
+
+        disconnectBtn.classList.remove('hidden');
+        disconnectBtn.classList.add('flex');
+      } else {
+        // Lampu Merah
+        dot.className = 'w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e] transition-all duration-300';
+        text.className = 'text-xs sm:text-sm font-semibold text-rose-400';
+        text.textContent = 'Terputus';
+
+        // Tutup Dashboard, Buka Form kembali
+        dashboardSection.classList.add('opacity-0');
+        setTimeout(() => {
+          dashboardSection.classList.add('hidden');
+          loginSection.classList.remove('hidden');
+        }, 300);
+
+        disconnectBtn.classList.add('hidden');
+        disconnectBtn.classList.remove('flex');
+      }
+    }
+
+    function handleConnect(e) {
+      e.preventDefault();
+      setConnectingState(true);
+
+      let rawUrl = document.getElementById('brokerUrl').value.trim();
+      const port = parseInt(document.getElementById('brokerPort').value.trim(), 10);
+      const clientId = document.getElementById('clientId').value.trim();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const topic = document.getElementById('topic').value.trim();
+
+      // Parsing host dan path jika user menuliskan "host:port/mqtt"
+      rawUrl = rawUrl.replace(/^wss?:\/\//i, '');
+      let host = rawUrl;
+      let path = '/mqtt';
+
+      if (rawUrl.includes('/')) {
+        const parts = rawUrl.split('/');
+        host = parts[0];
+        path = '/' + parts.slice(1).join('/');
+      }
+      if (host.includes(':')) {
+        host = host.split(':')[0];
+      }
+
+      try {
+        const PahoClient = (window.Paho && window.Paho.MQTT && window.Paho.MQTT.Client) 
+          ? window.Paho.MQTT.Client 
+          : (window.Paho && window.Paho.Client ? window.Paho.Client : null);
+
+        if (!PahoClient) {
+          throw new Error("Library Paho MQTT gagal dimuat dari internet. Periksa koneksi jaringan Anda.");
+        }
+
+        mqttClient = new PahoClient(host, port, path, clientId);
+
+        mqttClient.onConnectionLost = (responseObject) => {
+          setConnectingState(false);
+          updateConnectionUI(false);
+          if (responseObject.errorCode !== 0) {
+            showToast(`Koneksi terputus: ${responseObject.errorMessage}`, 'error');
+          } else {
+            showToast('Koneksi broker diputuskan.', 'info');
+          }
+        };
+
+        mqttClient.onMessageArrived = (message) => {
+          handleIncomingMessage(message.payloadString);
+        };
+
+        mqttClient.connect({
+          useSSL: true,
+          mqttVersion: 4, // Wajib versi 4 (MQTT 3.1.1) untuk EMQX Cloud
+          cleanSession: true,
+          userName: username,
+          password: password,
+          timeout: 10,
+          onSuccess: () => {
+            setConnectingState(false);
+            updateConnectionUI(true);
+            mqttClient.subscribe(topic);
+            showToast(`Berhasil terhubung ke EMQX (${host})!`, 'success');
+          },
+          onFailure: (err) => {
+            setConnectingState(false);
+            updateConnectionUI(false);
+            showToast(`Gagal terhubung ke broker: ${err.errorMessage || 'Periksa kredensial/koneksi'}`, 'error');
+          }
+        });
+      } catch (err) {
+        setConnectingState(false);
+        updateConnectionUI(false);
+        showToast(`Kesalahan konfigurasi MQTT: ${err.message}`, 'error');
+      }
+    }
+
+    function disconnectMQTT() {
+      if (mqttClient && isConnected) {
+        try {
+          mqttClient.disconnect();
+        } catch (e) {
+          console.error(e);
+        }
+      }
+      updateConnectionUI(false);
+    }
+
+    // =========================================================================
+    // 5. PARSING DATA JSON & PEMBARUAN UI + GRAFIK + DATABASE
+    // =========================================================================
+    function extractNumeric(val, fallback = 0.0) {
+      if (typeof val === 'number' && !isNaN(val)) return val;
+      if (typeof val === 'string') {
+        const parsed = parseFloat(val.replace(/[^\d.-]/g, ''));
+        return isNaN(parsed) ? fallback : parsed;
+      }
+      return fallback;
+    }
+
+    function handleIncomingMessage(payloadStr) {
+      try {
+        const data = JSON.parse(payloadStr);
+        const now = new Date();
+        const formattedTime = formatDateTime(now);
+        const shortTime = formattedTime.split(',')[0]; // hh:mm:ss
+
+        // Update Timestamp di Footer
+        document.getElementById('lastReceivedTimestamp').textContent = formattedTime;
+
+        // Proses setiap unit PM (pm1, pm2, pm3, pm4)
+        METER_CONFIGS.forEach(m => {
+          // Mendukung format nested {"pm1": {...}} maupun flat {"volt": ...}
+          const src = data[m.id] ? data[m.id] : (m.id === 'pm1' ? data : null);
+          if (!src) return;
+
+          // Normalisasi field agar kompatibel dengan berbagai key JSON
+          const v_ln_avg   = extractNumeric(src.v_ln_avg ?? src.volt ?? src.voltage ?? 0);
+          const v_ll_avg   = extractNumeric(src.v_ll_avg ?? src.v_ll ?? v_ln_avg);
+          const frequency  = extractNumeric(src.frequency ?? src.freq ?? 0);
+          const pf         = extractNumeric(src.pf ?? src.pf_total ?? 0);
+          const current    = extractNumeric(src.current ?? src.i_avg ?? 0);
+          const power      = extractNumeric(src.power ?? src.ptot_kw ?? 0);
+          const energy_kwh = extractNumeric(src.energy_kwh ?? src.kwh ?? src.energy ?? 0);
+          const energy_mwh = extractNumeric(src.energy_mwh ?? src.mwh ?? (energy_kwh / 1000.0));
+
+          const normalizedData = {
+            v_ln_avg,
+            v_ll_avg,
+            frequency,
+            pf,
+            current,
+            power,
+            energy_kwh,
+            energy_mwh
+          };
+
+          // 1. Update Angka di Kartu dengan efek animasi transisi
+          Object.keys(normalizedData).forEach(key => {
+            const el = document.getElementById(`${m.id}-${key}`);
+            if (el) {
+              const newValStr = normalizedData[key].toFixed(2);
+              if (el.textContent !== newValStr) {
+                el.textContent = newValStr;
+                el.classList.remove('value-updated');
+                void el.offsetWidth; // trigger reflow
+                el.classList.add('value-updated');
+              }
+            }
+          });
+
+          // 2. Update Grafik Realtime (Max Persistence 100 titik)
+          const chart = charts[m.id];
+          if (chart) {
+            chart.data.labels.push(shortTime);
+            chart.data.datasets[0].data.push(v_ln_avg);
+            chart.data.datasets[1].data.push(current);
+            chart.data.datasets[2].data.push(power);
+            chart.data.datasets[3].data.push(frequency);
+
+            if (chart.data.labels.length > 100) {
+              chart.data.labels.shift();
+              chart.data.datasets.forEach(ds => ds.data.shift());
+            }
+            chart.update('none');
+          }
+
+          // 3. Simpan ke Database Permanen (IndexedDB)
+          saveLogToDB({
+            meterId: m.id,
+            timestamp: now.getTime(),
+            formattedTime: formattedTime,
+            ...normalizedData
+          });
         });
 
-        function generateRandomClientId() {
-            const randSuffix = Math.floor(1000 + Math.random() * 9000);
-            document.getElementById('cfgClientId').value = `ali_pm2230_web_${randSuffix}`;
-            validateAuthInputs();
+      } catch (err) {
+        console.warn('Payload JSON tidak valid:', err);
+      }
+    }
+
+    // =========================================================================
+    // 6. INDEXEDDB DATALOGGER, PAGINATION, EKSPOR CSV & HAPUS DATABASE
+    // =========================================================================
+    const DB_NAME = 'PowermeterCijambeDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'meter_logs';
+    let db = null;
+
+    function initIndexedDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = (event) => {
+          const database = event.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            const store = database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+            store.createIndex('meterId', 'meterId', { unique: false });
+            store.createIndex('timestamp', 'timestamp', { unique: false });
+          }
+        };
+
+        request.onsuccess = (event) => {
+          db = event.target.result;
+          resolve(db);
+        };
+
+        request.onerror = (event) => {
+          console.error('IndexedDB Error:', event.target.error);
+          reject(event.target.error);
+        };
+      });
+    }
+
+    function saveLogToDB(record) {
+      if (!db) return;
+      const tx = db.transaction([STORE_NAME], 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      store.add(record);
+
+      tx.oncomplete = () => {
+        if (record.meterId === activeLoggerMeter && currentPage === 1) {
+          loadLoggerTable();
         }
+      };
+    }
 
-        function startRealtimeClock() {
-            function updateClock() {
-                const now = new Date();
-                const hh = String(now.getHours()).padStart(2, '0');
-                const mm = String(now.getMinutes()).padStart(2, '0');
-                const ss = String(now.getSeconds()).padStart(2, '0');
-                
-                const DD = String(now.getDate()).padStart(2, '0');
-                const MM = String(now.getMonth() + 1).padStart(2, '0');
-                const YYYY = now.getFullYear();
+    function getLogsByMeter(meterId) {
+      return new Promise((resolve) => {
+        if (!db) return resolve([]);
+        const tx = db.transaction([STORE_NAME], 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const index = store.index('meterId');
+        const request = index.getAll(IDBKeyRange.only(meterId));
 
-                const formatted = `${hh}:${mm}:${ss}, ${DD}/${MM}/${YYYY}`;
-                document.getElementById('realtimeClock').textContent = formatted;
-            }
-            updateClock();
-            setInterval(updateClock, 1000);
+        request.onsuccess = () => {
+          // Urutkan data terbaru paling atas
+          const results = request.result.sort((a, b) => b.timestamp - a.timestamp);
+          resolve(results);
+        };
+        request.onerror = () => resolve([]);
+      });
+    }
+
+    function switchLoggerTab(meterId) {
+      activeLoggerMeter = meterId;
+      currentPage = 1;
+
+      // Update style tombol tab
+      METER_CONFIGS.forEach(m => {
+        const btn = document.getElementById(`tab-${m.id}`);
+        if (m.id === meterId) {
+          btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white transition cursor-pointer shadow-md shadow-sky-600/20';
+          document.getElementById('activeLoggerTitle').textContent = m.title;
+        } else {
+          btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer';
         }
+      });
 
-        function validateAuthInputs() {
-            const broker = document.getElementById('cfgBroker').value.trim();
-            const port = document.getElementById('cfgPort').value.trim();
-            const clientId = document.getElementById('cfgClientId').value.trim();
-            const user = document.getElementById('cfgUser').value.trim();
-            const pass = document.getElementById('cfgPass').value.trim();
-            const topic = document.getElementById('cfgTopic').value.trim();
+      loadLoggerTable();
+    }
 
-            const isValid = broker && port && clientId && user && pass && topic;
-            document.getElementById('btnConnectAuth').disabled = !isValid;
+    async function loadLoggerTable() {
+      const logs = await getLogsByMeter(activeLoggerMeter);
+      const totalRecords = logs.length;
+      const totalPages = Math.max(1, Math.ceil(totalRecords / ITEMS_PER_PAGE));
+
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      document.getElementById('totalRecordsCount').textContent = totalRecords;
+      document.getElementById('currentPageLabel').textContent = currentPage;
+      document.getElementById('totalPagesLabel').textContent = totalPages;
+
+      document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+      document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+
+      const tbody = document.getElementById('loggerTableBody');
+      if (totalRecords === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="py-8 text-center text-slate-500 font-sans">
+              Belum ada data terekam di database untuk panel ini.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+      const pageItems = logs.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+
+      tbody.innerHTML = pageItems.map(item => `
+        <tr class="hover:bg-slate-800/40 transition-colors">
+          <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${item.formattedTime}</td>
+          <td class="py-3 px-4 text-right text-white">${item.v_ln_avg.toFixed(2)}</td>
+          <td class="py-3 px-4 text-right text-slate-300">${item.v_ll_avg.toFixed(2)}</td>
+          <td class="py-3 px-4 text-right text-amber-400">${item.current.toFixed(2)}</td>
+          <td class="py-3 px-4 text-right text-emerald-400">${item.power.toFixed(2)}</td>
+          <td class="py-3 px-4 text-right text-purple-400">${item.frequency.toFixed(2)}</td>
+          <td class="py-3 px-4 text-right text-slate-300">${item.pf.toFixed(2)}</td>
+          <td class="py-3 px-4 text-right text-sky-400">${item.energy_kwh.toFixed(2)}</td>
+          <td class="py-3 px-4 text-right text-indigo-400">${item.energy_mwh.toFixed(2)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function changePage(delta) {
+      currentPage += delta;
+      loadLoggerTable();
+    }
+
+    // Ekspor CSV sesuai tabel yang aktif
+    async function exportToCSV() {
+      const logs = await getLogsByMeter(activeLoggerMeter);
+      if (logs.length === 0) {
+        showToast('Tidak ada data untuk diekspor pada panel ini.', 'error');
+        return;
+      }
+
+      const meterObj = METER_CONFIGS.find(m => m.id === activeLoggerMeter);
+      const headers = [
+        'Waktu & Tanggal',
+        'Tegangan LN-Avg (V)',
+        'Tegangan LL-Avg (V)',
+        'Arus Avg (A)',
+        'Daya Aktif Total (kW)',
+        'Frekuensi (Hz)',
+        'Power Factor (PF)',
+        'Energi (kWh)',
+        'Energi (MWh)'
+      ];
+
+      const rows = logs.map(item => [
+        `"${item.formattedTime}"`,
+        item.v_ln_avg.toFixed(2),
+        item.v_ll_avg.toFixed(2),
+        item.current.toFixed(2),
+        item.power.toFixed(2),
+        item.frequency.toFixed(2),
+        item.pf.toFixed(2),
+        item.energy_kwh.toFixed(2),
+        item.energy_mwh.toFixed(2)
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      const fileName = `Datalogger_${meterObj.title.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0,10)}.csv`;
+      link.setAttribute('href', url);
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      showToast(`Berhasil mengekspor ${logs.length} baris data ke CSV.`, 'success');
+    }
+
+    // Konfirmasi & Hapus Database untuk tabel aktif
+    function promptDeleteDatabase() {
+      const meterObj = METER_CONFIGS.find(m => m.id === activeLoggerMeter);
+      const modal = document.getElementById('confirmModal');
+      document.getElementById('confirmModalText').textContent = 
+        `Apakah Anda yakin ingin menghapus seluruh riwayat data log untuk "${meterObj.title}" dari database lokal? Tindakan ini tidak dapat dibatalkan.`;
+      
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('cancelDeleteBtn').onclick = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.getElementById('confirmDeleteBtn').onclick = () => {
+        deleteMeterLogsFromDB(activeLoggerMeter);
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+    }
+
+    function deleteMeterLogsFromDB(meterId) {
+      if (!db) return;
+      const tx = db.transaction([STORE_NAME], 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const index = store.index('meterId');
+      const request = index.openCursor(IDBKeyRange.only(meterId));
+
+      request.onsuccess = (event) => {
+        const cursor = event.target.result;
+        if (cursor) {
+          cursor.delete();
+          cursor.continue();
         }
-
-        function setAuthLoadingState(loading) {
-            const btn = document.getElementById('btnConnectAuth');
-            const spinner = document.getElementById('btnConnectSpinner');
-            const icon = document.getElementById('btnConnectIcon');
-            const text = document.getElementById('btnConnectText');
-
-            if (loading) {
-                btn.disabled = true;
-                spinner.classList.remove('hidden');
-                icon.classList.add('hidden');
-                text.textContent = "MENGHUBUNGKAN...";
-            } else {
-                validateAuthInputs();
-                spinner.classList.add('hidden');
-                icon.classList.remove('hidden');
-                text.textContent = "HUBUNGKAN BROKER";
-            }
-        }
-
-        function handleMqttConnect(e) {
-            e.preventDefault();
-            setAuthLoadingState(true);
-            hideAuthError();
-
-            let broker = document.getElementById('cfgBroker').value.trim();
-            let port = parseInt(document.getElementById('cfgPort').value.trim());
-            let clientId = document.getElementById('cfgClientId').value.trim();
-            const user = document.getElementById('cfgUser').value.trim();
-            const pass = document.getElementById('cfgPass').value.trim();
-            const topic = document.getElementById('cfgTopic').value.trim();
-
-            broker = broker.replace(/^(wss?|https?):\/\//i, '').replace(/\/.*$/, '');
-            if (broker.includes(':')) {
-                const parts = broker.split(':');
-                broker = parts[0];
-                if (parts[1] && !isNaN(parseInt(parts[1]))) {
-                    port = parseInt(parts[1]);
-                    document.getElementById('cfgPort').value = port;
-                }
-            }
-            document.getElementById('cfgBroker').value = broker;
-
-            // Sanitasi Client ID agar valid untuk WebSocket
-            clientId = clientId.replace(/[^a-zA-Z0-9_\-]/g, '_');
-            document.getElementById('cfgClientId').value = clientId;
-
-            try {
-                if (pahoClient) {
-                    try { pahoClient.disconnect(); } catch (err) {}
-                }
-
-                pahoClient = new Paho.MQTT.Client(broker, Number(port), "/mqtt", clientId);
-
-                pahoClient.onConnectionLost = (responseObject) => {
-                    console.warn("MQTT Lost Connection:", responseObject);
-                    updateConnectionStatus(false, "Terputus");
-                    if (responseObject.errorCode !== 0) {
-                        showAuthError("Koneksi Terputus", responseObject.errorMessage || "Koneksi ditutup oleh HiveMQ Cloud. Periksa Kredensial.");
-                    }
-                };
-
-                pahoClient.onMessageArrived = (message) => {
-                    try {
-                        const payload = JSON.parse(message.payloadString);
-                        processIncomingMqttData(payload);
-                    } catch (err) {
-                        console.error("Format JSON tidak valid:", err);
-                    }
-                };
-
-                const connectOptions = {
-                    useSSL: true,
-                    timeout: 10,
-                    keepAliveInterval: 30,
-                    userName: user,
-                    password: pass,
-                    cleanSession: true,
-                    onSuccess: () => {
-                        setAuthLoadingState(false);
-                        updateConnectionStatus(true, "Terhubung SSL");
-                        pahoClient.subscribe(topic);
-                    },
-                    onFailure: (err) => {
-                        setAuthLoadingState(false);
-                        updateConnectionStatus(false, "Gagal Konek");
-                        showAuthError("Penolakan Koneksi Broker", err.errorMessage || "Socket closed by broker. Periksa username/password Access Management dan Port=8884.");
-                    }
-                };
-
-                pahoClient.connect(connectOptions);
-
-            } catch (err) {
-                setAuthLoadingState(false);
-                updateConnectionStatus(false, "Error SSL");
-                showAuthError("Kesalahan Paho Client", err.message);
-            }
-        }
-
-        function disconnectMqtt() {
-            if (pahoClient && isConnected) {
-                try { pahoClient.disconnect(); } catch (e) {}
-            }
-            updateConnectionStatus(false, "Terputus");
-        }
-
-        function updateConnectionStatus(connected, textMsg) {
-            isConnected = connected;
-            const statusDot = document.getElementById('statusDot');
-            const statusText = document.getElementById('statusText');
-            const statusBadge = document.getElementById('statusBadge');
-            const authForm = document.getElementById('authFormContainer');
-            const dashContainer = document.getElementById('dashboardContainer');
-            const btnDisconnectHeader = document.getElementById('btnDisconnectHeader');
-
-            statusText.textContent = textMsg;
-
-            if (connected) {
-                statusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
-                statusBadge.className = "flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold";
-                
-                authForm.classList.add('hidden');
-                dashContainer.classList.remove('hidden');
-                btnDisconnectHeader.classList.remove('hidden');
-
-                resizeCharts();
-            } else {
-                statusDot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
-                statusBadge.className = "flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-semibold";
-                
-                authForm.classList.remove('hidden');
-                dashContainer.classList.add('hidden');
-                btnDisconnectHeader.classList.add('hidden');
-
-                if (isSimulationActive) {
-                    toggleSimulation();
-                }
-            }
-        }
-
-        function showAuthError(title, msg) {
-            const errBox = document.getElementById('authErrorMsg');
-            const errTitle = document.getElementById('authErrorTitle');
-            const errText = document.getElementById('authErrorText');
-            
-            errTitle.textContent = title;
-            errText.textContent = msg;
-            errBox.classList.remove('hidden');
-        }
-
-        function hideAuthError() {
-            document.getElementById('authErrorMsg').classList.add('hidden');
-        }
-
-        /**
-         * FUNGSI SMART PARSER TEKS ESP32 & RAW JSON
-         * Mampu mengekstrak angka desimal dari format string gabungan ESP32 maupun JSON mentah
-         */
-        function extractNumber(val) {
-            if (val === null || val === undefined) return 0.00;
-            if (typeof val === 'number') return isNaN(val) ? 0.00 : val;
-
-            if (typeof val === 'string') {
-                // Tangkap satuan kW secara khusus dari string ESP32
-                const kwMatch = val.match(/([\d\.]+)\s*kW/i);
-                if (kwMatch && kwMatch[1]) return parseFloat(kwMatch[1]);
-
-                // Tangkap kWh secara khusus
-                const kwhMatch = val.match(/([\d\.]+)\s*kWh/i);
-                if (kwhMatch && kwhMatch[1]) return parseFloat(kwhMatch[1]);
-
-                // Tangkap AVG:
-                const avgMatch = val.match(/AVG\s*:\s*([\d\.]+)/i);
-                if (avgMatch && avgMatch[1]) return parseFloat(avgMatch[1]);
-
-                // Tangkap TOT:
-                const totMatch = val.match(/TOT\s*:\s*([\d\.]+)/i);
-                if (totMatch && totMatch[1]) return parseFloat(totMatch[1]);
-
-                // Fallback cari angka float
-                const matches = val.match(/[\d]+(?:\.[\d]+)?/g);
-                if (matches && matches.length > 0) {
-                    const numbers = matches.map(n => parseFloat(n)).filter(n => !isNaN(n));
-                    if (numbers.length === 1) return numbers[0];
-                    if (numbers.length > 1) {
-                        const sum = numbers.reduce((a, b) => a + b, 0);
-                        return sum / numbers.length;
-                    }
-                }
-            }
-            return 0.00;
-        }
-
-        function processIncomingMqttData(payload) {
-            const now = new Date();
-            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}, ${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-            document.getElementById('lastDataTimestamp').textContent = timeStr;
-
-            METERS_CONFIG.forEach(cfg => {
-                let cardData = null;
-
-                if (payload[cfg.key]) {
-                    cardData = payload[cfg.key];
-                } else if (payload[cfg.pmCode]) {
-                    cardData = payload[cfg.pmCode];
-                } else if (typeof payload === 'object' && !payload.pm1 && !payload.pm2) {
-                    cardData = payload; // Raw single JSON payload fallback
-                }
-
-                if (!cardData) return;
-
-                // Membaca berbagai variasi nama field dari ESP32 maupun Modbus Standard
-                const rawVln = cardData.volt || cardData.vln || cardData.panel_voltase_1p || cardData.v_ln_avg;
-                const rawVll = cardData.vll || cardData.panel_voltase_3p || cardData.v_ll_avg;
-                const rawFreq = cardData.frequency || cardData.freq || cardData.panel_frekuensi;
-                const rawPf = cardData.pf || cardData.power_factor || cardData.panel_pf || cardData.panel_pf_1p || cardData.panel_pf_3p || cardData.pf_total;
-                const rawCurr = cardData.current || cardData.curr || cardData.panel_arus || cardData.panel_arus_1p || cardData.panel_arus_3p || cardData.i_avg;
-                const rawPow = cardData.power || cardData.pow || cardData.panel_daya || cardData.panel_daya_1p || cardData.panel_daya_3p || cardData.ptot_kw;
-                const rawKwh = cardData.energy || cardData.kwh || cardData.panel_kwh_1p || cardData.panel_kwh_3p || cardData.kwh_val;
-
-                let vln = extractNumber(rawVln);
-                let vll = extractNumber(rawVll);
-                if (vll === 0 && vln > 0) vll = vln * 1.732;
-
-                let freq = extractNumber(rawFreq);
-                if (freq === 0) freq = 50.0;
-
-                let pf = extractNumber(rawPf);
-                if (pf === 0) pf = 0.95;
-
-                let curr = extractNumber(rawCurr);
-                let pow = extractNumber(rawPow);
-                let kwh = extractNumber(rawKwh);
-                let mwh = kwh / 1000.0;
-
-                const valuesObj = { vln, vll, freq, pf, curr, pow, kwh, mwh };
-
-                updateCardUI(cfg.id, valuesObj);
-                updateCardChart(cfg.id, timeStr.split(',')[0], vln, curr, pow, freq);
-                addDataloggerRecord(timeStr, cfg.name, valuesObj);
-            });
-        }
-
-        function updateCardUI(cardId, data) {
-            const setVal = (id, val, fixed = 2) => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = Number(val).toFixed(fixed);
-            };
-
-            // Menampilkan 2 angka di belakang koma secara konsisten
-            setVal(`c${cardId}-vln`, data.vln, 2);
-            setVal(`c${cardId}-vll`, data.vll, 2);
-            setVal(`c${cardId}-freq`, data.freq, 2);
-            setVal(`c${cardId}-pf`, data.pf, 2);
-            setVal(`c${cardId}-curr`, data.curr, 2);
-            setVal(`c${cardId}-pow`, data.pow, 2);
-            setVal(`c${cardId}-kwh`, data.kwh, 2);
-            setVal(`c${cardId}-mwh`, data.mwh, 2);
-        }
-
-        function resizeCharts() {
-            setTimeout(() => {
-                for (let id in cardCharts) {
-                    if (cardCharts[id]) {
-                        cardCharts[id].resize();
-                        cardCharts[id].update();
-                    }
-                }
-            }, 150);
-        }
-
-        function initCharts() {
-            const chartColors = {
-                1: '#06b6d4',
-                2: '#10b981',
-                3: '#f59e0b',
-                4: '#8b5cf6'
-            };
-
-            for (let i = 1; i <= 4; i++) {
-                const ctx = document.getElementById(`chart-c${i}`).getContext('2d');
-                
-                cardCharts[i] = new Chart(ctx, {
-                    type: 'line',
-                    data: {
-                        labels: [],
-                        datasets: [
-                            { label: 'Tegangan (V)', data: [], borderColor: chartColors[i], borderWidth: 1.5, pointRadius: 0, tension: 0.2, yAxisID: 'yV' },
-                            { label: 'Arus (A)', data: [], borderColor: '#38bdf8', borderWidth: 1, pointRadius: 0, tension: 0.2, yAxisID: 'yOther' },
-                            { label: 'Daya (kW)', data: [], borderColor: '#34d399', borderWidth: 1.5, pointRadius: 0, tension: 0.2, yAxisID: 'yOther' },
-                            { label: 'Frekuensi (Hz)', data: [], borderColor: '#fbbf24', borderWidth: 1, pointRadius: 0, tension: 0.2, yAxisID: 'yOther' }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        animation: false,
-                        plugins: {
-                            legend: {
-                                display: true,
-                                position: 'top',
-                                labels: { boxWidth: 6, color: '#94a3b8', font: { size: 8, family: 'Inter' } }
-                            },
-                            tooltip: {
-                                enabled: true,
-                                backgroundColor: '#0f172a',
-                                titleColor: '#06b6d4',
-                                bodyFont: { family: 'JetBrains Mono', size: 10 }
-                            }
-                        },
-                        scales: {
-                            x: { display: false, grid: { display: false } },
-                            yV: {
-                                type: 'linear',
-                                display: true,
-                                position: 'left',
-                                grid: { color: 'rgba(51, 65, 85, 0.2)' },
-                                ticks: { color: '#06b6d4', font: { size: 8, family: 'JetBrains Mono' } }
-                            },
-                            yOther: {
-                                type: 'linear',
-                                display: true,
-                                position: 'right',
-                                grid: { display: false },
-                                ticks: { color: '#34d399', font: { size: 8, family: 'JetBrains Mono' } }
-                            }
-                        }
-                    }
-                });
-            }
-        }
-
-        function updateCardChart(cardId, timeLabel, v, a, kw, hz) {
-            const chart = cardCharts[cardId];
-            if (!chart) return;
-
-            chart.data.labels.push(timeLabel);
-            chart.data.datasets[0].data.push(v);
-            chart.data.datasets[1].data.push(a);
-            chart.data.datasets[2].data.push(kw);
-            chart.data.datasets[3].data.push(hz);
-
-            // PERSISTENCE MAXIMAL 100 DATA POINT
-            if (chart.data.labels.length > 100) {
-                chart.data.labels.shift();
-                chart.data.datasets.forEach(ds => ds.data.shift());
-            }
-
-            chart.update('none');
-        }
-
-        function addDataloggerRecord(timeStr, meterName, val) {
-            const record = {
-                id: Date.now() + Math.random(),
-                time: timeStr,
-                meter: meterName,
-                vln: val.vln.toFixed(2),
-                curr: val.curr.toFixed(2),
-                pow: val.pow.toFixed(2),
-                pf: val.pf.toFixed(2),
-                freq: val.freq.toFixed(2),
-                kwh: val.kwh.toFixed(2)
-            };
-
-            dataloggerDB.unshift(record);
-            if (dataloggerDB.length > 1000) dataloggerDB.pop(); // Menyimpan hingga 1000 entri log
-
-            saveDataloggerToStorage();
-            applyDataloggerFilter();
-        }
-
-        function applyDataloggerFilter() {
-            const selectedMeter = document.getElementById('logFilterMeter').value;
-            if (selectedMeter === 'ALL') {
-                filteredDataloggerDB = [...dataloggerDB];
-            } else {
-                filteredDataloggerDB = dataloggerDB.filter(r => r.meter === selectedMeter);
-            }
-            renderDataloggerTable();
-        }
-
-        function renderDataloggerTable() {
-            const tbody = document.getElementById('dataloggerTableBody');
-            const totalRecords = filteredDataloggerDB.length;
-
-            if (totalRecords === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-500 italic">Belum ada data tersimpan...</td></tr>`;
-                document.getElementById('logPaginationInfo').textContent = `Menampilkan 0 - 0 dari 0 log`;
-                document.getElementById('btnPrevPage').disabled = true;
-                document.getElementById('btnNextPage').disabled = true;
-                document.getElementById('currentPageBadge').textContent = '1';
-                return;
-            }
-
-            const totalPages = Math.ceil(totalRecords / pageSize);
-            if (currentPage > totalPages) currentPage = totalPages;
-            if (currentPage < 1) currentPage = 1;
-
-            const startIndex = (currentPage - 1) * pageSize;
-            const endIndex = Math.min(startIndex + pageSize, totalRecords);
-            const pageData = filteredDataloggerDB.slice(startIndex, endIndex);
-
-            tbody.innerHTML = pageData.map(r => `
-                <tr class="hover:bg-slate-800/40 transition">
-                    <td class="py-2.5 px-3 text-slate-400">${r.time}</td>
-                    <td class="py-2.5 px-3 font-semibold text-cyan-300">${r.meter}</td>
-                    <td class="py-2.5 px-3">${r.vln}</td>
-                    <td class="py-2.5 px-3 text-emerald-400">${r.curr}</td>
-                    <td class="py-2.5 px-3 font-bold text-emerald-400">${r.pow}</td>
-                    <td class="py-2.5 px-3 font-bold text-cyan-400">${r.pf}</td>
-                    <td class="py-2.5 px-3">${r.freq}</td>
-                    <td class="py-2.5 px-3 text-amber-400">${r.kwh}</td>
-                </tr>
-            `).join('');
-
-            document.getElementById('logPaginationInfo').textContent = `Menampilkan ${startIndex + 1} - ${endIndex} dari ${totalRecords} log`;
-            document.getElementById('currentPageBadge').textContent = currentPage;
-            
-            document.getElementById('btnPrevPage').disabled = (currentPage === 1);
-            document.getElementById('btnNextPage').disabled = (currentPage === totalPages);
-        }
-
-        function changeDataloggerPage(direction) {
-            currentPage += direction;
-            renderDataloggerTable();
-        }
-
-        function exportDataloggerCSV() {
-            if (filteredDataloggerDB.length === 0) return;
-
-            let csv = "Waktu Log,Unit Powermeter,Tegangan(V),Arus(A),Daya(kW),PF(Cos phi),Frekuensi(Hz),Energi(kWh)\n";
-            filteredDataloggerDB.forEach(r => {
-                csv += `"${r.time}","${r.meter}",${r.vln},${r.curr},${r.pow},${r.pf},${r.freq},${r.kwh}\n`;
-            });
-
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Datalogger_Powermeter_${Date.now()}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-        }
-
-        function saveDataloggerToStorage() {
-            try {
-                localStorage.setItem('cijambe_powermeter_logs', JSON.stringify(dataloggerDB));
-            } catch (e) {}
-        }
-
-        function loadDataloggerFromStorage() {
-            try {
-                const stored = localStorage.getItem('cijambe_powermeter_logs');
-                if (stored) {
-                    dataloggerDB = JSON.parse(stored);
-                    applyDataloggerFilter();
-                }
-            } catch (e) {}
-        }
-
-        function openDeleteDbModal() {
-            document.getElementById('modalDeleteDb').classList.remove('hidden');
-        }
-
-        function closeDeleteDbModal() {
-            document.getElementById('modalDeleteDb').classList.add('hidden');
-        }
-
-        function confirmClearDataloggerDB() {
-            dataloggerDB = [];
-            filteredDataloggerDB = [];
-            saveDataloggerToStorage();
-            applyDataloggerFilter();
-            closeDeleteDbModal();
-        }
-
-        function toggleSimulation() {
-            isSimulationActive = !isSimulationActive;
-            const btn = document.getElementById('btnToggleSim');
-
-            if (isSimulationActive) {
-                btn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold transition animate-pulse";
-                btn.innerHTML = `<i data-lucide="stop-circle" class="w-4 h-4 text-emerald-400"></i><span>Simulasi Aktif</span>`;
-                lucide.createIcons();
-
-                updateConnectionStatus(true, "Simulasi On");
-
-                simInterval = setInterval(() => {
-                    const simPayload = {
-                        pm4: { panel_voltase_1p: "RN: 220.5V SN: 221.0V TN: 220.1V AVG: 220.5V", panel_arus_1p: "15.2 A", panel_daya_1p: "8.5 kW", panel_frekuensi: "50.0 Hz", panel_kwh_1p: "12450.0 kWh", panel_pf_1p: "0.96" },
-                        pm1: { panel_voltase_1p: "RN: 219.8V SN: 220.2V TN: 219.4V AVG: 219.8V", panel_arus_1p: "18.1 A", panel_daya_1p: "10.2 kW", panel_frekuensi: "49.9 Hz", panel_kwh_1p: "8540.0 kWh", panel_pf_1p: "0.92" },
-                        pm3: { panel_voltase_1p: "RN: 221.0V SN: 221.5V TN: 220.8V AVG: 221.0V", panel_arus_1p: "12.4 A", panel_daya_1p: "6.8 kW", panel_frekuensi: "50.1 Hz", panel_kwh_1p: "6200.0 kWh", panel_pf_1p: "0.94" },
-                        pm2: { panel_voltase_1p: "RN: 220.2V SN: 220.8V TN: 219.9V AVG: 220.2V", panel_arus_1p: "14.8 A", panel_daya_1p: "7.9 kW", panel_frekuensi: "50.0 Hz", panel_kwh_1p: "9100.0 kWh", panel_pf_1p: "0.95" }
-                    };
-                    processIncomingMqttData(simPayload);
-                }, 2000);
-            } else {
-                clearInterval(simInterval);
-                btn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-medium transition";
-                btn.innerHTML = `<i data-lucide="play-circle" class="w-4 h-4 text-cyan-400"></i><span>Simulasi Data</span>`;
-                lucide.createIcons();
-
-                updateConnectionStatus(false, "Terputus");
-            }
-        }
-    </script>
+      };
+
+      tx.oncomplete = () => {
+        currentPage = 1;
+        loadLoggerTable();
+        showToast('Seluruh riwayat database pada panel ini telah dihapus.', 'success');
+      };
+    }
+  </script>
 </body>
 </html>
